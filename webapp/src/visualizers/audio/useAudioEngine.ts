@@ -3,6 +3,14 @@ import type { AudioLevels } from "../types";
 
 const BPM_POLL = 2000;
 
+export type AudioInputMode = "beat" | "url" | "mic" | "desktop";
+
+export interface AudioEngineOptions {
+  input?: AudioInputMode;
+  audioUrl?: string;
+  audioStartSec?: number;
+}
+
 async function fetchBpm(): Promise<number> {
   try {
     const r = await fetch("/api/bpm");
@@ -32,10 +40,35 @@ function createBeatBuffer(
   return buffer;
 }
 
-export function useAudioEngine(active: boolean) {
+function stopSource(node: AudioNode | null) {
+  if (!node) return;
+  try {
+    if ("stop" in node && typeof node.stop === "function") {
+      (node as AudioBufferSourceNode).stop();
+    }
+  } catch {
+    /* already stopped */
+  }
+  try {
+    node.disconnect();
+  } catch {
+    /* */
+  }
+}
+
+export function useAudioEngine(
+  active: boolean,
+  options: AudioEngineOptions = {},
+) {
+  const input = options.input ?? "beat";
+  const audioUrl = options.audioUrl ?? "";
+  const audioStartSec = options.audioStartSec ?? 0;
+
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const sourceRef = useRef<AudioNode | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const freqRef = useRef<Uint8Array | null>(null);
   const bpmRef = useRef(128);
   const [levels, setLevels] = useState<AudioLevels>({
@@ -46,19 +79,12 @@ export function useAudioEngine(active: boolean) {
     bpm: 128,
   });
 
-  // Memoized: only refs + stable setLevels + module fns, so effects can depend on it.
   const rebuildBeat = useCallback((bpm: number) => {
     const ctx = ctxRef.current;
     const analyser = analyserRef.current;
     if (!ctx || !analyser) return;
-    if (sourceRef.current) {
-      try {
-        sourceRef.current.stop();
-      } catch {}
-      try {
-        sourceRef.current.disconnect();
-      } catch {}
-    }
+    stopSource(sourceRef.current);
+    sourceRef.current = null;
     const src = ctx.createBufferSource();
     src.buffer = createBeatBuffer(ctx, bpm);
     src.loop = true;
@@ -66,6 +92,79 @@ export function useAudioEngine(active: boolean) {
     src.start();
     sourceRef.current = src;
   }, []);
+
+  const wireInput = useCallback(async () => {
+    const ctx = ctxRef.current;
+    const analyser = analyserRef.current;
+    if (!ctx || !analyser) return;
+
+    stopSource(sourceRef.current);
+    sourceRef.current = null;
+    if (audioElRef.current) {
+      try {
+        audioElRef.current.pause();
+      } catch {
+        /* */
+      }
+      audioElRef.current = null;
+    }
+    if (streamRef.current) {
+      for (const t of streamRef.current.getTracks()) t.stop();
+      streamRef.current = null;
+    }
+
+    try {
+      if (input === "url" && audioUrl.trim()) {
+        const audio = new Audio(audioUrl.trim());
+        audio.crossOrigin = "anonymous";
+        audio.loop = false;
+        audioElRef.current = audio;
+        const seek = Math.max(0, audioStartSec);
+        if (seek > 0) {
+          audio.addEventListener(
+            "loadedmetadata",
+            () => {
+              audio.currentTime = seek;
+            },
+            { once: true },
+          );
+        }
+        const src = ctx.createMediaElementSource(audio);
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        sourceRef.current = src;
+        await audio.play();
+      } else if (input === "mic") {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+        streamRef.current = stream;
+        const src = ctx.createMediaStreamSource(stream);
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        sourceRef.current = src;
+      } else if (input === "desktop") {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          audio: true,
+          video: false,
+        });
+        streamRef.current = stream;
+        const src = ctx.createMediaStreamSource(stream);
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        sourceRef.current = src;
+      } else {
+        try {
+          analyser.disconnect();
+        } catch {
+          /* */
+        }
+        rebuildBeat(bpmRef.current);
+      }
+    } catch {
+      rebuildBeat(bpmRef.current);
+    }
+  }, [input, audioUrl, audioStartSec, rebuildBeat]);
 
   useEffect(() => {
     if (!active) return;
@@ -76,7 +175,7 @@ export function useAudioEngine(active: boolean) {
     analyser.smoothingTimeConstant = 0.75;
     analyserRef.current = analyser;
     freqRef.current = new Uint8Array(analyser.frequencyBinCount);
-    rebuildBeat(128);
+    void wireInput();
 
     let raf = 0;
     const tick = () => {
@@ -107,7 +206,7 @@ export function useAudioEngine(active: boolean) {
       const bpm = await fetchBpm();
       if (bpm !== bpmRef.current) {
         bpmRef.current = bpm;
-        rebuildBeat(bpm);
+        if (input === "beat") rebuildBeat(bpm);
       }
     };
     poll();
@@ -116,15 +215,21 @@ export function useAudioEngine(active: boolean) {
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(iv);
-      if (sourceRef.current) {
+      stopSource(sourceRef.current);
+      if (audioElRef.current) {
         try {
-          sourceRef.current.stop();
-        } catch {}
+          audioElRef.current.pause();
+        } catch {
+          /* */
+        }
+      }
+      if (streamRef.current) {
+        for (const t of streamRef.current.getTracks()) t.stop();
       }
       void ctx.close();
       ctxRef.current = null;
     };
-  }, [active, rebuildBeat]);
+  }, [active, input, rebuildBeat, wireInput]);
 
   return levels;
 }

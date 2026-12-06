@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Shader toolbox**: four new GLSL scenes (liquid-chrome, aurora-curtain, voronoi-pulse, prism-waves); default fullscreen shader is liquid-chrome.
+- **Shader + MagpieCraft audio**: `/visualizer?engine=shader&audio=url&audioUrl=…&t=` drives the analyser from the streamed track (not BPM beat only).
+
 ### Added (assfix 2026-10-02, first full pass)
 - `butterchurn_shutdown` tool (confirm-gated, DESTRUCTIVE) + tool annotations and docstring standard sections
 - Smoke suite `tests/test_smoke.py` (BPM roundtrip, shutdown gate, health/capabilities)

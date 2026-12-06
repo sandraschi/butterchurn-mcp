@@ -68,8 +68,9 @@ export default function ToolboxPage() {
     () =>
       searchParams.get("scene") ||
       loadLastScene("shader") ||
+      listShaderScenes().find((s) => s.id === "liquid-chrome")?.id ||
       listShaderScenes()[0]?.id ||
-      "gyroid-pulse",
+      "liquid-chrome",
   );
   const [butterchurnIdx, setButterchurnIdx] = useState(
     () =>
