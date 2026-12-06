@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useAudioEngine } from "../audio/useAudioEngine";
+import {
+  type AudioEngineOptions,
+  useAudioEngine,
+} from "../audio/useAudioEngine";
 import {
   createShaderProgram,
   getUniforms,
@@ -12,16 +15,18 @@ interface Props {
   sceneId: string;
   className?: string;
   active?: boolean;
+  audioOptions?: AudioEngineOptions;
 }
 
 export default function ShaderCanvas({
   sceneId,
   className = "",
   active = true,
+  audioOptions,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
-  const levels = useAudioEngine(active);
+  const levels = useAudioEngine(active, audioOptions);
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
 

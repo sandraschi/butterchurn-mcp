@@ -147,6 +147,10 @@ async def api_visualizers():
                 "era": "modern",
                 "runtime": "webgl2",
                 "scenes": [
+                    {"id": "liquid-chrome", "name": "Liquid Chrome", "tags": ["raymarch", "metaball", "bass"]},
+                    {"id": "aurora-curtain", "name": "Aurora Curtain", "tags": ["2d", "aurora", "ambient"]},
+                    {"id": "voronoi-pulse", "name": "Voronoi Pulse", "tags": ["2d", "voronoi", "beat"]},
+                    {"id": "prism-waves", "name": "Prism Waves", "tags": ["2d", "caustic", "color"]},
                     {"id": "gyroid-pulse", "name": "Gyroid Pulse", "tags": ["raymarch", "3d", "bass"]},
                     {"id": "neon-tunnel", "name": "Neon Tunnel", "tags": ["tunnel", "neon", "bpm"]},
                     {"id": "spectrum-rings", "name": "Spectrum Rings", "tags": ["2d", "spectrum"]},

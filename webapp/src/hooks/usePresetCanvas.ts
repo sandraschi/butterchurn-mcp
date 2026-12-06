@@ -55,6 +55,8 @@ interface Options {
   active?: boolean;
   audioInput?: AudioInput;
   audioUrl?: string;
+  /** Seek position when `audioInput` is `url` (seconds). */
+  audioStartSec?: number;
   onAudioError?: (msg: string) => void;
 }
 
@@ -75,6 +77,7 @@ export function usePresetCanvas({
   active = true,
   audioInput = "beat",
   audioUrl = "",
+  audioStartSec = 0,
   onAudioError,
 }: Options) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -119,12 +122,27 @@ export function usePresetCanvas({
   );
 
   const connectUrl = useCallback(
-    async (ctx: AudioContext, vis: ButterchurnVisualizer, url: string) => {
+    async (
+      ctx: AudioContext,
+      vis: ButterchurnVisualizer,
+      url: string,
+      startSec: number,
+    ) => {
       try {
         const audio = new Audio(url);
         audio.crossOrigin = "anonymous";
-        audio.loop = true;
+        audio.loop = false;
         audioElRef.current = audio;
+        const seek = Math.max(0, startSec);
+        if (seek > 0) {
+          audio.addEventListener(
+            "loadedmetadata",
+            () => {
+              audio.currentTime = seek;
+            },
+            { once: true },
+          );
+        }
         const src = ctx.createMediaElementSource(audio);
         sourceRef.current = src;
         vis.connectAudio(src);
@@ -185,7 +203,7 @@ export function usePresetCanvas({
       else if (audioInput === "mic") await connectMic(ctx, vis);
       else if (audioInput === "desktop") await connectDesktop(ctx, vis);
       else if (audioInput === "url" && audioUrl)
-        await connectUrl(ctx, vis, audioUrl);
+        await connectUrl(ctx, vis, audioUrl, audioStartSec);
 
       if (preset) {
         vis.loadPreset(preset.preset, 0);
@@ -239,6 +257,7 @@ export function usePresetCanvas({
     height,
     audioInput,
     audioUrl,
+    audioStartSec,
     connectBeat,
     connectMic,
     connectUrl,

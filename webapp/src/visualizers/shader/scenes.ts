@@ -221,6 +221,177 @@ void main() {
 }
 `,
   },
+  {
+    id: "liquid-chrome",
+    name: "Liquid Chrome",
+    description: "Iridescent metaballs with specular bass ripples",
+    author: "viz-toolbox",
+    tags: ["raymarch", "metaball", "bass"],
+    gradient: "linear-gradient(135deg, #0ea5e9 0%, #e879f9 50%, #fbbf24 100%)",
+    fragment:
+      HEADER +
+      `
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float scene(vec3 p) {
+  float t = u_time * (0.35 + u_bpm / 400.0);
+  float wobble = 0.35 + u_bass * 0.45;
+  float d = 1e3;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    vec3 c = vec3(
+      sin(t * 1.1 + fi * 1.7),
+      cos(t * 0.9 + fi * 2.1),
+      sin(t * 1.3 + fi * 0.8)
+    ) * (0.85 + u_mid * 0.25);
+    d = smin(d, length(p - c) - (0.42 + wobble * 0.12), 0.55);
+  }
+  return d;
+}
+
+vec3 normal(vec3 p) {
+  vec2 e = vec2(0.002, 0.0);
+  return normalize(vec3(
+    scene(p + e.xyy) - scene(p - e.xyy),
+    scene(p + e.yxy) - scene(p - e.yxy),
+    scene(p + e.yyx) - scene(p - e.yyx)
+  ));
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / min(u_resolution.x, u_resolution.y);
+  vec3 ro = vec3(0.0, 0.0, -3.2);
+  vec3 rd = normalize(vec3(uv, 1.35));
+  float t = 0.0;
+  vec3 col = vec3(0.01, 0.02, 0.04);
+  for (int i = 0; i < 72; i++) {
+    vec3 p = ro + rd * t;
+    float d = scene(p);
+    if (d < 0.002) {
+      vec3 n = normal(p);
+      vec3 view = normalize(ro - p);
+      float fres = pow(1.0 - max(dot(n, view), 0.0), 3.0);
+      vec3 base = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + dot(n, vec3(0.3, 0.7, 0.2)) * 3.0 + u_time * 0.4);
+      col = base * (0.35 + fres * 1.4);
+      col += vec3(1.0, 0.95, 0.85) * pow(fres, 6.0) * (0.4 + u_beat);
+      break;
+    }
+    t += d * 0.85;
+    if (t > 12.0) break;
+  }
+  col += vec3(0.05, 0.12, 0.25) * u_high;
+  col = pow(col, vec3(0.92));
+  fragColor = vec4(col, 1.0);
+}
+`,
+  },
+  {
+    id: "aurora-curtain",
+    name: "Aurora Curtain",
+    description: "Flowing northern-lights curtains with treble shimmer",
+    author: "viz-toolbox",
+    tags: ["2d", "aurora", "ambient"],
+    gradient: "linear-gradient(180deg, #020617 0%, #22d3ee 40%, #a855f7 100%)",
+    fragment:
+      HEADER +
+      `
+float wave(vec2 p, float t) {
+  return sin(p.x * 3.0 + t) * 0.5 + sin(p.x * 7.0 - t * 1.3) * 0.25;
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution;
+  vec2 p = (uv - 0.5) * vec2(u_resolution.x / u_resolution.y, 1.0);
+  float t = u_time * (0.25 + u_bpm / 500.0);
+  float curtain = 0.0;
+  for (float i = 0.0; i < 4.0; i++) {
+    float layer = wave(p * (1.2 + i * 0.15) + vec2(i * 0.4, u_bass * 0.3), t * (1.0 + i * 0.12));
+    float band = smoothstep(0.15 + i * 0.05, 0.45 + i * 0.08, uv.y + layer * 0.12);
+    band *= smoothstep(1.0, 0.55 + i * 0.08, uv.y);
+    curtain += band * (0.35 + u_mid * 0.4);
+  }
+  vec3 green = vec3(0.1, 0.95, 0.55);
+  vec3 violet = vec3(0.55, 0.25, 1.0);
+  vec3 col = mix(vec3(0.02, 0.04, 0.08), mix(green, violet, uv.x + sin(t) * 0.2), curtain);
+  col += vec3(0.9, 1.0, 1.0) * u_high * curtain * 0.35;
+  col *= 0.85 + u_beat * 0.35;
+  fragColor = vec4(col, 1.0);
+}
+`,
+  },
+  {
+    id: "voronoi-pulse",
+    name: "Voronoi Pulse",
+    description: "Glass-like cells pulsing on beats",
+    author: "viz-toolbox",
+    tags: ["2d", "voronoi", "beat"],
+    gradient: "linear-gradient(135deg, #14b8a6 0%, #6366f1 100%)",
+    fragment:
+      HEADER +
+      `
+vec2 hash2(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(p) * 43758.5453);
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_resolution;
+  vec2 g = uv * (5.0 + u_bass * 2.0);
+  vec2 id = floor(g);
+  vec2 f = fract(g);
+  float t = u_time * (0.4 + u_bpm / 320.0);
+  float md = 1e3;
+  vec2 mg;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 o = vec2(float(x), float(y));
+      vec2 h = hash2(id + o);
+      h = 0.5 + 0.5 * sin(t + 6.28 * h);
+      vec2 r = o + h - f;
+      float d = dot(r, r);
+      if (d < md) {
+        md = d;
+        mg = r;
+      }
+    }
+  }
+  float edge = smoothstep(0.02, 0.0, sqrt(md) - (0.35 - u_beat * 0.08));
+  vec3 fill = 0.55 + 0.45 * cos(vec3(0.0, 2.0, 4.0) + md * 12.0 + u_mid * 4.0);
+  vec3 col = vec3(0.03, 0.04, 0.07);
+  col = mix(col, fill, 1.0 - edge);
+  col += vec3(0.7, 0.95, 1.0) * edge * (0.35 + u_beat * 0.65);
+  fragColor = vec4(col, 1.0);
+}
+`,
+  },
+  {
+    id: "prism-waves",
+    name: "Prism Waves",
+    description: "Caustic interference with mid-driven hue drift",
+    author: "viz-toolbox",
+    tags: ["2d", "caustic", "color"],
+    gradient: "linear-gradient(135deg, #f43f5e 0%, #eab308 50%, #22c55e 100%)",
+    fragment:
+      HEADER +
+      `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / min(u_resolution.x, u_resolution.y);
+  float t = u_time * (0.55 + u_bpm / 280.0);
+  float w = 0.0;
+  for (float i = 1.0; i <= 5.0; i++) {
+    w += sin(i * dot(uv, vec2(1.2, 0.9)) + t * i * 0.35 + u_bass * 2.5) / i;
+  }
+  float caustic = pow(abs(sin(w * 6.0 + u_mid * 3.0)), 1.8);
+  vec3 col = 0.5 + 0.5 * cos(vec3(0.0, 2.2, 4.4) + w * 2.5 + t);
+  col *= 0.25 + caustic * (1.2 + u_beat * 0.7);
+  col += vec3(1.0) * caustic * caustic * u_high * 0.4;
+  fragColor = vec4(pow(col, vec3(0.95)), 1.0);
+}
+`,
+  },
 ] as const;
 
 export type ShaderSceneId = (typeof SHADER_SCENES)[number]["id"];

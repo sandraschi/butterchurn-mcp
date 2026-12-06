@@ -35,6 +35,7 @@ export default function Visualizer() {
   const [audioUrl, setAudioUrl] = useState(
     () => localStorage.getItem("viz:audioUrl") || "",
   );
+  const [audioStartSec, setAudioStartSec] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
   const bpmRef = useRef(128);
   const overlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,6 +46,30 @@ export default function Visualizer() {
   useEffect(() => {
     const fromUrl = Number(searchParams.get("i"));
     if (Number.isFinite(fromUrl)) setPresetIdx(fromUrl);
+  }, [searchParams]);
+
+  useEffect(() => {
+    const mode = searchParams.get("audio");
+    if (
+      mode === "desktop" ||
+      mode === "url" ||
+      mode === "mic" ||
+      mode === "beat"
+    ) {
+      setAudioInput(mode);
+      setAudioError(null);
+    }
+    const fromMagpie = searchParams.get("audioUrl");
+    if (fromMagpie) {
+      setAudioUrl(fromMagpie);
+      try {
+        localStorage.setItem("viz:audioUrl", fromMagpie);
+      } catch {
+        /* private mode */
+      }
+    }
+    const t = Number(searchParams.get("t"));
+    if (Number.isFinite(t) && t >= 0) setAudioStartSec(t);
   }, [searchParams]);
 
   useEffect(() => {
@@ -69,6 +94,7 @@ export default function Visualizer() {
     active: !loading && !!preset,
     audioInput,
     audioUrl,
+    audioStartSec,
     onAudioError: setAudioError,
   });
 
